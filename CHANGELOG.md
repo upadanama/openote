@@ -14,6 +14,10 @@ All notable changes to Openote. The format follows [Keep a Changelog](https://ke
 - **Changing page does not mean leaving.** The book button opens the notebook's
   sections and pages over the page.
 - **The sidebar is where you left it** when you come back out.
+- **You can always see where you are.** The section and the page you are on
+  are in sight in the sidebar when Openote opens, when you leave full screen
+  and when you go to another page. Scrolling away to look around is left
+  alone.
 
 ### Added: a pen you can see, that stays as you set it
 

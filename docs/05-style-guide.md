@@ -587,6 +587,7 @@ browsing never loses your place, and the rail.
 
 **Rules.**
 - **One active section** at a time (`AppState.activeSectionId`); it stays in sync with the open page, so navigating by any route (search, page link, backlink) keeps the navigator honest.
+- **The active section and the open page are in sight** (`ui/keep_in_sight.dart`): when Openote opens, when the sidebar comes back from full screen, and when either changes. A row that can already be seen moves nothing, and a list somebody has scrolled away is left alone until then.
 - **Activating a section restores your place there** — the page you were last on, not its first page.
 - **Direct manipulation first:** double-click renames inline (never a dialog); drag reparents (page→section, page→page = subpage, section→group); right-click opens the node menu. Every node kind — group, section, page, **and notebook** — must expose the same interaction vocabulary.
 - **Destructive actions are recoverable:** delete soft-deletes to the recycle bin with an Undo notice, and Ctrl+Z / redo undo and redo it. That holds for a **notebook** too (clicked row and Delete, or right-click ▸ Delete; no question, as for a section). A notebook in a shared folder asks first, because the other devices keep theirs. A notebook keeps its file on disk and is restored losslessly. The bin auto-purges after **30 days** and shows each item's remaining lifetime.

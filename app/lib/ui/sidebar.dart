@@ -18,6 +18,7 @@ import 'exam_date.dart';
 import 'export_dialog.dart';
 import 'merge_dialog.dart';
 import 'icon_tap.dart';
+import 'keep_in_sight.dart';
 import 'notebook_details.dart' show colourName;
 import 'notebook_manager.dart';
 import 'earlier_versions_dialog.dart';
@@ -622,9 +623,16 @@ class _SidebarState extends State<Sidebar> {
                             fontSize: 12,
                             color: context.surfaces.textSecondary)),
                   )
-                : ListView(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    children: pages,
+                : KeepInSight(
+                    // The section too: the same list shows another one's
+                    // pages.
+                    row: '${section.id}/${app.pageId}',
+                    builder: (list, reach) => ListView(
+                      controller: list,
+                      scrollCacheExtent: reach,
+                      padding: const EdgeInsets.only(bottom: 12),
+                      children: pages,
+                    ),
                   ),
           ),
           ),
@@ -700,7 +708,11 @@ class _SidebarState extends State<Sidebar> {
     return _DropAtEnd(
       app: app,
       kind: NodeKind.section,
-      child: ListView(
+      child: KeepInSight(
+        row: app.activeSectionId,
+        builder: (list, reach) => ListView(
+        controller: list,
+        scrollCacheExtent: reach,
         padding: const EdgeInsets.only(bottom: 8),
         children: [
           for (final (i, nb) in notebooks.indexed)
@@ -732,6 +744,7 @@ class _SidebarState extends State<Sidebar> {
               ),
             ),
         ],
+      ),
       ),
     );
   }
@@ -1849,7 +1862,10 @@ class _SectionHeaderState extends State<_SectionHeader> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      KeepInSightRow(active: widget.active, child: _row(context));
+
+  Widget _row(BuildContext context) {
     final l = L.of(context);
     // Two kinds of thing can be let go here. A PAGE dropped on a section is
     // moved into it (ORG-2); a SECTION dropped on one goes above or below it,
@@ -2561,7 +2577,10 @@ class _PageTileState extends State<_PageTile> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      KeepInSightRow(active: app.pageId == page.id, child: _row(context));
+
+  Widget _row(BuildContext context) {
     // Drop a page ONTO this page → make it a subpage (ORG-6).
     return DragTarget<String>(
       onWillAcceptWithDetails: (d) =>
