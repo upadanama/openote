@@ -554,7 +554,7 @@ sure", as its confirm. Red is for loss and failure; it is never decoration.
 - The status bar surfaces the core set; every shortcut also appears in its button's tooltip.
 
 ### 7a.5 State persistence (feel)
-- The app **remembers where you were**: last notebook + page on launch; per-page scroll position and zoom when flicking between pages. Restoring is instant (no animation). Panels (links, find) and theme persist per session.
+- The app **remembers where you were**: last notebook + page on launch; per-page scroll position and zoom when flicking between pages; the sidebar's place through full screen; the pen's and highlighter's colour, the size and the eraser's mode on launch (not the tool in hand). Restoring is instant (no animation). Panels (links, find) and theme persist per session.
 - Every stateful control reflects persisted state on first paint — no flash of defaults.
 
 ### 7a.6 Feedback & latency
@@ -871,7 +871,7 @@ The canvas is the product; its interaction model deserves explicit rules so it s
 - **Select/Move** (default): a container's **top bar** is the only place a drag moves it — inside a text box, click places the caret where you clicked and drag selects text, because that is what a click-drag in a text box means to everyone who has ever used one. Handles on the right edge, bottom edge and corner resize; marquee-drag empty space to multi-selects; clicking the bar selects the whole container (the reliable way into a multi-selection). Escape hatches for moving without the bar: **Alt-drag** the body, or **long-press then drag** on touch. Blocks with nothing to select — pictures, attachments — still drag by their body, as OneNote does.
   - Chrome is *reserved* around the block, never overflowed: `RenderBox.hitTest` rejects anything outside a box's own size (`Clip.none` affects painting only), so chrome drawn at negative offsets is mostly ungrabbable.
 - **Text**: click empty canvas to create a text container and start typing (CANVAS-3). Double-click empty space also creates text (familiar OneNote behavior).
-- **Pen / Highlighter / Eraser**: ink tools; while active, single-finger/pen draws and palm is rejected (INK-4). Two-finger gesture still pans/zooms.
+- **Pen / Highlighter / Eraser**: ink tools; while active, single-finger/pen draws and palm is rejected (INK-4). Two-finger gesture still pans/zooms. The pointer for the pen and the highlighter is a pen whose tip is the point that draws (`canvas/pen_cursor.dart`): `ink-600` barrel, `brass-400` collar, `ink-900` nib and a white edge, the same in every theme because it crosses light and dark pages alike. It is a system cursor, never a picture on the page, which would trail the hand. Where the app cannot give the system one, it is the cross.
 - **Lasso**: freehand-select ink and mixed content. A stroke is caught when most of its points are inside the loop; anything else — a box, a picture, a graph — when at least half of its area is, which is the rule the marquee uses, so the two gestures agree. Neither catches a locked block: that is the page the rest is drawn on. It **selects and nothing else** — a selection must never rearrange storage, so making a lasting group is the group command.
 - **Shapes/connectors** (later).
 

@@ -28,6 +28,7 @@ import 'ink_shapes.dart';
 import 'media_drop.dart';
 import 'ink_painter.dart';
 import 'page_title_view.dart';
+import 'pen_cursor.dart';
 import 'portal_view.dart';
 import '../ui/toast.dart';
 
@@ -2472,7 +2473,7 @@ class _PageCanvasState extends State<PageCanvas> {
           // The button held means erase, whatever tool is selected.
           _ when _penErasing => SystemMouseCursors.cell,
           Tool.text => SystemMouseCursors.text,
-          Tool.pen || Tool.highlighter => SystemMouseCursors.precise,
+          Tool.pen || Tool.highlighter => PenCursor.of(context),
           Tool.eraser => SystemMouseCursors.cell,
           Tool.lasso => SystemMouseCursors.precise,
           _ => MouseCursor.defer,

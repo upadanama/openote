@@ -13,6 +13,14 @@ All notable changes to Openote. The format follows [Keep a Changelog](https://ke
   highlighter, eraser, lasso, shapes, colours and size. It can be hidden.
 - **Changing page does not mean leaving.** The book button opens the notebook's
   sections and pages over the page.
+- **The sidebar is where you left it** when you come back out.
+
+### Added: a pen you can see, that stays as you set it
+
+- **The pointer is a pen** while the pen or highlighter is in hand, and its tip
+  is where the ink lands. Windows only; elsewhere it is still a cross.
+- **The pen and eraser are remembered** between launches: both colours, the
+  size, and whether the eraser rubs out an area or a whole stroke.
 
 ## [1.0.3] — 2026-12-02
 

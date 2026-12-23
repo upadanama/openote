@@ -5908,13 +5908,44 @@ class AppState extends ChangeNotifier
   void setInkColor(String hex) {
     if (tool == Tool.highlighter) {
       highlighterInk = hex;
+      _repo.setSetting('highlighterInk', hex);
     } else {
       penInk = hex;
+      _repo.setSetting('penInk', hex);
     }
     notifyListeners();
   }
 
-  double penSize = 2.5;
+  /// How thick the pen draws. Kept between launches, like the colours and
+  /// [eraserMode]: the pen is picked up as it was put down.
+  ///
+  /// Saved by the setter because three controls write it, and one that forgot
+  /// to save would look exactly like the app forgetting. It tells nobody:
+  /// nothing reads the size until the next stroke.
+  double get penSize => _penSize;
+  double _penSize = 2.5;
+  set penSize(double v) {
+    if (v == _penSize) return;
+    _penSize = v;
+    _repo.setSetting('penSize', v);
+  }
+
+  /// The pen and the eraser as they were left. A value that does not read as
+  /// one is passed over rather than drawn with.
+  void _restorePen() {
+    final hex = RegExp(r'^#[0-9A-Fa-f]{6}$');
+    final pen = _repo.getSetting('penInk');
+    if (pen is String && (pen == 'auto' || hex.hasMatch(pen))) penInk = pen;
+    final highlighter = _repo.getSetting('highlighterInk');
+    if (highlighter is String && hex.hasMatch(highlighter)) {
+      highlighterInk = highlighter;
+    }
+    final size = _repo.getSetting('penSize');
+    if (size is num && size > 0) _penSize = size.toDouble();
+    eraserMode =
+        EraserMode.values.asNameMap()[_repo.getSetting('eraserMode')] ??
+            eraserMode;
+  }
 
   /// True while the pen's button is held and the app can see it.
   ///
@@ -6768,12 +6799,12 @@ class AppState extends ChangeNotifier
     notifyListeners();
   }
 
-  /// Eraser behaviour (INK-6). Session-scoped like tool/penSize — a mode, not
-  /// a preference.
+  /// Eraser behaviour (INK-6). Kept between launches, like [penSize].
   EraserMode eraserMode = EraserMode.area;
 
   void setEraserMode(EraserMode m) {
     eraserMode = m;
+    _repo.setSetting('eraserMode', m.name);
     notifyListeners();
   }
 
@@ -9517,6 +9548,7 @@ class AppState extends ChangeNotifier
     final rec = _repo.getSetting('recentPages');
     if (rec is List) _recents.addAll(rec.cast<String>());
     penSeenHere = _repo.getSetting('penSeenHere') == true;
+    _restorePen();
     final pb = _repo.getSetting('penButton') as String?;
     if (pb != null) {
       penButton = PenButtonAction.values.asNameMap()[pb] ?? penButton;

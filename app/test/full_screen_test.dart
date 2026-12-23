@@ -33,7 +33,7 @@ void main() {
   final inkBar = find.byKey(const ValueKey('ink-bar'));
   final commandRow = find.byKey(const ValueKey('command-row'));
 
-  Future<void> shell(WidgetTester tester) async {
+  Future<void> shell(WidgetTester tester, {int moreSections = 0}) async {
     AppState.syncLogEnabled = false;
     asked = [];
     final messenger = tester.binding.defaultBinaryMessenger;
@@ -45,6 +45,14 @@ void main() {
       tmp = Directory.systemTemp.createTempSync('onote_full_screen_');
       repo = await Repository.openAt(tmp);
       final nb = await repo.createNotebook('Full screen');
+      for (var i = 0; i < moreSections; i++) {
+        repo.upsertNode(
+            nb.id,
+            TreeNode(
+                kind: NodeKind.section,
+                title: 'Extra $i',
+                position: 'z${'$i'.padLeft(3, '0')}'));
+      }
       app = AppState(repo)
         ..notebookId = nb.id
         ..spellCheckEnabled = false;
@@ -93,6 +101,45 @@ void main() {
     expect(inkBar, findsNothing);
     expect(tester.state(find.byType(PageCanvas)), same(canvas));
     expect(asked, [true, false], reason: 'the window is told both times');
+  });
+
+  testWidgets('the section list is where it was left', (tester) async {
+    // Reported: every way out of full screen put the list back at the top,
+    // and the section being taught from had to be found again.
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await shell(tester, moreSections: 60);
+    ScrollPosition list() => tester
+        .state<ScrollableState>(find
+            .descendant(
+                of: find
+                    .descendant(
+                        of: find.byType(Sidebar),
+                        matching: find.byType(ListView))
+                    .first,
+                matching: find.byType(Scrollable))
+            .first)
+        .position;
+    expect(list().maxScrollExtent, greaterThan(400),
+        reason: 'a list too short to scroll proves nothing');
+    list().jumpTo(400);
+    await tester.pumpAndSettle();
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Sidebar), findsNothing);
+    // Something new while it is hidden is there when it comes back.
+    repo.upsertNode(
+        app.notebookId!,
+        TreeNode(
+            kind: NodeKind.section, title: 'Made since', position: 'zz'));
+    app.reloadNodes();
+    app.refresh();
+    await tester.pumpAndSettle();
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(list().pixels, 400);
+    expect(find.text('Made since'), findsOneWidget);
   });
 
   testWidgets('the pens can be picked, and put away', (tester) async {

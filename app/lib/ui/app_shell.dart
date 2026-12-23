@@ -1533,6 +1533,10 @@ class _AppShellState extends State<AppShell> {
   /// ONE child: the shell's own build has to run on every notification, since
   /// that is what puts the page on screen.
   Widget _navigator() {
+    final cached = _navCache;
+    // Out of sight in full screen: left as it is, and brought up to date on
+    // the way out.
+    if (_fullScreen && cached != null) return cached;
     final key = <Object?>[
       app.nodesRevision,
       app.pageId,
@@ -1554,7 +1558,6 @@ class _AppShellState extends State<AppShell> {
       // frames leaves the length identical while the CONTENTS changed.
       app.navRevision,
     ];
-    final cached = _navCache;
     if (cached != null && _navKey != null && _listEq(_navKey!, key)) {
       return cached;
     }
@@ -1630,17 +1633,23 @@ class _AppShellState extends State<AppShell> {
             child: Stack(children: [
             Row(
             children: [
-              if (_fullScreen)
-                const SizedBox.shrink()
-              else if (upright)
-                TabletRail(
-                    app: app,
-                    onOpen: (start) {
-                      setState(() => _railStart = start);
-                      _scaffoldKey.currentState?.openDrawer();
-                    })
+              if (upright)
+                _fullScreen
+                    ? const SizedBox.shrink()
+                    : TabletRail(
+                        app: app,
+                        onOpen: (start) {
+                          setState(() => _railStart = start);
+                          _scaffoldKey.currentState?.openDrawer();
+                        })
               else
-                _regionWrap(_Region.sidebar, _navigator()),
+                // Hidden in full screen, never taken away: a navigator built
+                // again starts from the top of its lists, and the section
+                // somebody had scrolled to was lost on every way out.
+                Visibility(
+                    visible: !_fullScreen,
+                    maintainState: true,
+                    child: _regionWrap(_Region.sidebar, _navigator())),
               if (!_fullScreen) const VerticalDivider(width: 1),
               Expanded(
                 child: LayoutBuilder(builder: (context, size) {

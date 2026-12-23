@@ -2782,9 +2782,9 @@ Future<void> _showExactPenSize(BuildContext context, AppState app) {
                       // command bar and a canvas full of blocks, eighty times,
                       // to move a dot in a dialog.
                       //
-                      // `penSize` is a plain field that nothing reads until
-                      // the next stroke is drawn, so the drag can simply write
-                      // it and repaint THIS dialog. The rest of the app is
+                      // Setting `penSize` tells nobody, and nothing reads it
+                      // until the next stroke is drawn, so the drag can simply
+                      // write it and repaint THIS dialog. The rest of the app is
                       // told once, below, when the finger comes off.
                       onChanged: (v) {
                         final next = snapPenSize(v);
