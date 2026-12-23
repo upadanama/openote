@@ -19,6 +19,7 @@ import 'package:openote/store/repository.dart';
 
 import 'support/app.dart';
 import 'support/sqlite.dart';
+import 'support/wait.dart';
 
 void main() {
   var haveSqlite = false;
@@ -56,11 +57,8 @@ void main() {
     MethodCall? call(String method) =>
         calls.where((c) => c.method == method).firstOrNull;
     // The picture is made by the engine, outside the test's own clock.
-    for (var i = 0; i < 100 && call('setCustomCursor/windows') == null; i++) {
-      await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await t.pump();
-    }
+    await pumpUntil(t, () => call('setCustomCursor/windows') != null,
+        what: 'the pen to be handed to the system');
 
     final made = call('createCustomCursor/windows')!.arguments as Map;
     const px = 35; // 28 points at 1.25
@@ -114,12 +112,8 @@ void main() {
         builder: (context) => MouseRegion(
             cursor: PenCursor.of(context), child: const SizedBox.expand()))));
     await hover(t, const Offset(100, 100));
-    for (var i = 0; i < 100 && !kinds.contains('precise'); i++) {
-      await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await t.pump();
-    }
-    expect(kinds, contains('precise'));
+    await pumpUntil(t, () => kinds.contains('precise'),
+        what: 'the cross in place of the pen');
   }, variant: onWindows);
 
   testWidgets('elsewhere it is the cross', (t) async {

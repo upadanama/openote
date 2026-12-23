@@ -11,6 +11,8 @@ import 'package:openote/store/repository.dart';
 import 'support/sqlite.dart';
 
 void main() {
+  // `init` waits for the first frame before it watches for other devices.
+  TestWidgetsFlutterBinding.ensureInitialized();
   var haveSqlite = false;
   setUpAll(() => haveSqlite = initSqliteForTests());
 

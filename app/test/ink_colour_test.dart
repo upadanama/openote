@@ -296,8 +296,8 @@ void main() {
           reason: 'the drag really did walk through a lot of sizes');
       expect(notified, 1,
           reason: 'once, when the finger came off — not once per step. '
-              '`penSize` is a plain field that nothing reads until the next '
-              'stroke is drawn');
+              'Setting `penSize` tells nobody, and nothing reads it until the '
+              'next stroke is drawn');
 
       // Half-pixel steps, kept half-pixel: 19.5/39 added repeatedly in binary
       // floating point is what produced 3.4000000000000004.
@@ -358,6 +358,9 @@ void main() {
       expect(app.inkColor, '#2F6FB3');
       expect(app.toolWasAutomatic, isFalse,
           reason: 'chosen, so the mouse does not put it straight back down');
+      // The colour is kept for the next launch, which arms the same 400ms
+      // workspace save as above.
+      await tester.pump(const Duration(milliseconds: 500));
     });
 
     testWidgets('the eraser lights up while the pen button is held',
