@@ -5437,6 +5437,21 @@ class LEn extends L {
   String get kmSidebar => 'Hide or show the sidebar';
 
   @override
+  String get kmFullScreen => 'Full screen on or off';
+
+  @override
+  String get shellFullScreen => 'Full screen (F11)';
+
+  @override
+  String get shellExitFullScreen => 'Exit full screen (F11)';
+
+  @override
+  String get shellHidePens => 'Hide pens';
+
+  @override
+  String get shellShowPens => 'Show pens';
+
+  @override
   String get kmNewEquation =>
       'New equation, or turn the selected words into one';
 

@@ -2,7 +2,9 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
@@ -33,6 +35,10 @@ class FlutterWindow : public Win32Window {
   // Reads the pen's buttons out of the messages on their way past, because
   // the engine does not. See pen_buttons.h.
   std::unique_ptr<PenButtons> pen_buttons_;
+
+  // Dart asks for full screen here. See lib/core/full_screen_window.dart.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      window_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

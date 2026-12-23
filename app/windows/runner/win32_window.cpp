@@ -255,6 +255,43 @@ RECT Win32Window::GetClientArea() {
   return frame;
 }
 
+void Win32Window::SetFullScreen(bool full_screen) {
+  if (window_handle_ == nullptr || full_screen == full_screen_) {
+    return;
+  }
+  if (full_screen) {
+    MONITORINFO monitor = {};
+    monitor.cbSize = sizeof(monitor);
+    windowed_placement_.length = sizeof(windowed_placement_);
+    if (!GetWindowPlacement(window_handle_, &windowed_placement_) ||
+        !GetMonitorInfo(
+            MonitorFromWindow(window_handle_, MONITOR_DEFAULTTONEAREST),
+            &monitor)) {
+      return;
+    }
+    windowed_style_ = GetWindowLongPtr(window_handle_, GWL_STYLE);
+    full_screen_ = true;
+    // A window still marked maximised is held to the work area, which would
+    // leave the taskbar showing.
+    SetWindowLongPtr(window_handle_, GWL_STYLE,
+                     windowed_style_ & ~(WS_OVERLAPPEDWINDOW | WS_MAXIMIZE));
+    const RECT& area = monitor.rcMonitor;
+    SetWindowPos(window_handle_, HWND_TOP, area.left, area.top,
+                 area.right - area.left, area.bottom - area.top,
+                 SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
+  } else {
+    full_screen_ = false;
+    // The placement maximises it again if it was, which only happens to a
+    // window that does not already say it is.
+    SetWindowLongPtr(window_handle_, GWL_STYLE,
+                     windowed_style_ & ~WS_MAXIMIZE);
+    SetWindowPlacement(window_handle_, &windowed_placement_);
+    SetWindowPos(window_handle_, nullptr, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOOWNERZORDER |
+                     SWP_FRAMECHANGED);
+  }
+}
+
 HWND Win32Window::GetHandle() {
   return window_handle_;
 }

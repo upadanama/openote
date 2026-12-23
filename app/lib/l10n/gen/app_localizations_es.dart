@@ -5479,6 +5479,21 @@ class LEs extends L {
   String get kmSidebar => 'Ocultar o mostrar la barra lateral';
 
   @override
+  String get kmFullScreen => 'Activar o desactivar la pantalla completa';
+
+  @override
+  String get shellFullScreen => 'Pantalla completa (F11)';
+
+  @override
+  String get shellExitFullScreen => 'Salir de pantalla completa (F11)';
+
+  @override
+  String get shellHidePens => 'Ocultar lápices';
+
+  @override
+  String get shellShowPens => 'Mostrar lápices';
+
+  @override
   String get kmNewEquation =>
       'Nueva ecuación, o convertir las palabras seleccionadas en una';
 

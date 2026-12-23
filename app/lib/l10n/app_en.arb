@@ -7189,6 +7189,26 @@
   "@kmSidebar": {
     "description": "Keyboard shortcuts list: what the keys do."
   },
+  "kmFullScreen": "Full screen on or off",
+  "@kmFullScreen": {
+    "description": "Keyboard shortcuts list: what the keys do."
+  },
+  "shellFullScreen": "Full screen (F11)",
+  "@shellFullScreen": {
+    "description": "Tooltip of the button in the page's corner that gives the page the whole screen."
+  },
+  "shellExitFullScreen": "Exit full screen (F11)",
+  "@shellExitFullScreen": {
+    "description": "Tooltip of the button in the page's corner that leaves full screen."
+  },
+  "shellHidePens": "Hide pens",
+  "@shellHidePens": {
+    "description": "Full screen: tooltip of the button that hides the bar of pens."
+  },
+  "shellShowPens": "Show pens",
+  "@shellShowPens": {
+    "description": "Full screen: tooltip of the button that brings the bar of pens back."
+  },
   "kmNewEquation": "New equation, or turn the selected words into one",
   "@kmNewEquation": {
     "description": "Keyboard shortcuts list: what the keys do."

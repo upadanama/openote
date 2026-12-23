@@ -5503,6 +5503,21 @@ class LDe extends L {
   String get kmSidebar => 'Seitenleiste aus- oder einblenden';
 
   @override
+  String get kmFullScreen => 'Vollbild ein- oder ausschalten';
+
+  @override
+  String get shellFullScreen => 'Vollbild (F11)';
+
+  @override
+  String get shellExitFullScreen => 'Vollbild beenden (F11)';
+
+  @override
+  String get shellHidePens => 'Stifte ausblenden';
+
+  @override
+  String get shellShowPens => 'Stifte einblenden';
+
+  @override
   String get kmNewEquation =>
       'Neue Formel, oder die markierten Wörter in eine verwandeln';
 

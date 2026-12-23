@@ -55,6 +55,10 @@ class Win32Window {
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
+  // Cover the monitor the window is on, taskbar included, or go back to the
+  // size, place and maximised state it had before.
+  void SetFullScreen(bool full_screen);
+
  protected:
   // Processes and route salient window messages for mouse handling,
   // size change and DPI. Delegates handling of these to member overloads that
@@ -91,6 +95,11 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+
+  // What to go back to when full screen ends. Only meaningful during it.
+  bool full_screen_ = false;
+  LONG_PTR windowed_style_ = 0;
+  WINDOWPLACEMENT windowed_placement_ = {};
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;

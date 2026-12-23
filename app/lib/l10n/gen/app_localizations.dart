@@ -8438,6 +8438,36 @@ abstract class L {
   /// Keyboard shortcuts list: what the keys do.
   ///
   /// In en, this message translates to:
+  /// **'Full screen on or off'**
+  String get kmFullScreen;
+
+  /// Tooltip of the button in the page's corner that gives the page the whole screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen (F11)'**
+  String get shellFullScreen;
+
+  /// Tooltip of the button in the page's corner that leaves full screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit full screen (F11)'**
+  String get shellExitFullScreen;
+
+  /// Full screen: tooltip of the button that hides the bar of pens.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide pens'**
+  String get shellHidePens;
+
+  /// Full screen: tooltip of the button that brings the bar of pens back.
+  ///
+  /// In en, this message translates to:
+  /// **'Show pens'**
+  String get shellShowPens;
+
+  /// Keyboard shortcuts list: what the keys do.
+  ///
+  /// In en, this message translates to:
   /// **'New equation, or turn the selected words into one'**
   String get kmNewEquation;
 

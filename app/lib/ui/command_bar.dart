@@ -45,8 +45,12 @@ import '../canvas/ink_shapes.dart';
 /// View. OneNote's few-clicks accessibility in Openote's calm language — a
 /// slim tab row over a single command row of grouped icon buttons.
 class CommandBar extends StatefulWidget {
-  const CommandBar({super.key, required this.app});
+  const CommandBar({super.key, required this.app, this.inkOnly = false});
   final AppState app;
+
+  /// Full screen's bar: undo, redo and the Draw tab's own controls on a card
+  /// that floats over the page, with no tabs.
+  final bool inkOnly;
 
   @override
   State<CommandBar> createState() => _CommandBarState();
@@ -242,6 +246,7 @@ class _CommandBarState extends State<CommandBar>
         // cannot see them; both are rendered.
         isPhoneWidth(context),
         _keyboardUp,
+        widget.inkOnly,
         // The widget's own configuration, because `didUpdateWidget` cannot
         // help here — see `memo.dart`.
         app,
@@ -330,6 +335,7 @@ class _CommandBarState extends State<CommandBar>
     final scheme = Theme.of(context).colorScheme;
     final l = L.of(context);
     final tabs = _tabNames(l);
+    if (widget.inkOnly) return _inkBar(context, l);
     if (isPhoneWidth(context)) return _phoneBar(context, scheme, l, tabs);
     return Container(
       decoration: BoxDecoration(
@@ -618,6 +624,37 @@ class _CommandBarState extends State<CommandBar>
       ),
     );
   }
+
+  /// Full screen's bar. It takes only the width its controls need, and folds
+  /// into More like the command row when the window is narrower than that.
+  Widget _inkBar(BuildContext context, L l) => Material(
+        elevation: 3,
+        color: context.surfaces.chrome,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(OnoteRadius.lg),
+          side: BorderSide(color: context.surfaces.border),
+        ),
+        child: Container(
+          key: const ValueKey('ink-bar'),
+          height: kRibbonSlimHeight,
+          padding: const EdgeInsets.symmetric(horizontal: OnoteSpace.x2),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _MiniIcon(
+                icon: Icons.undo,
+                tooltip: l.barUndo,
+                onPressed: app.canUndo ? app.undo : null),
+            _MiniIcon(
+                icon: Icons.redo,
+                tooltip: l.barRedo,
+                onPressed: app.canRedo ? app.redo : null),
+            const _Div(),
+            Flexible(
+              child: CompactingToolbar(
+                  names: false, controls: _drawControls(context)),
+            ),
+          ]),
+        ),
+      );
 
   /// **The phone's bar**, at the foot of the screen where the thumb is: the
   /// tools for the tab you are on (undo and redo first, always), and under them

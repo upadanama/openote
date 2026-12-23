@@ -5499,6 +5499,21 @@ class LFr extends L {
   String get kmSidebar => 'Masquer ou afficher la barre latérale';
 
   @override
+  String get kmFullScreen => 'Activer ou quitter le plein écran';
+
+  @override
+  String get shellFullScreen => 'Plein écran (F11)';
+
+  @override
+  String get shellExitFullScreen => 'Quitter le plein écran (F11)';
+
+  @override
+  String get shellHidePens => 'Masquer les stylos';
+
+  @override
+  String get shellShowPens => 'Afficher les stylos';
+
+  @override
   String get kmNewEquation =>
       'Nouvelle équation, ou transformer les mots sélectionnés en équation';
 

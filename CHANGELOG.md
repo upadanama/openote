@@ -4,6 +4,16 @@ All notable changes to Openote. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Added: full screen
+
+- **The page can have the whole screen.** The button in the page's top right
+  corner, or F11, hides the sidebar, the command bar and the status bar. On
+  Windows it covers the taskbar too.
+- **The pens come with it**, on a bar that floats at the top: undo, redo, pen,
+  highlighter, eraser, lasso, shapes, colours and size. It can be hidden.
+- **Changing page does not mean leaving.** The book button opens the notebook's
+  sections and pages over the page.
+
 ## [1.0.3] — 2026-12-02
 
 ### Added: flashcards, rebuilt

@@ -5493,6 +5493,21 @@ class LIt extends L {
   String get kmSidebar => 'Nascondi o mostra la barra laterale';
 
   @override
+  String get kmFullScreen => 'Attiva o disattiva lo schermo intero';
+
+  @override
+  String get shellFullScreen => 'Schermo intero (F11)';
+
+  @override
+  String get shellExitFullScreen => 'Esci da schermo intero (F11)';
+
+  @override
+  String get shellHidePens => 'Nascondi le penne';
+
+  @override
+  String get shellShowPens => 'Mostra le penne';
+
+  @override
   String get kmNewEquation =>
       'Nuova equazione, o trasforma le parole selezionate in una';
 

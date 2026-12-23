@@ -5197,6 +5197,21 @@ class LZh extends L {
   String get kmSidebar => '隐藏或显示侧边栏';
 
   @override
+  String get kmFullScreen => '进入或退出全屏';
+
+  @override
+  String get shellFullScreen => '全屏 (F11)';
+
+  @override
+  String get shellExitFullScreen => '退出全屏 (F11)';
+
+  @override
+  String get shellHidePens => '隐藏画笔';
+
+  @override
+  String get shellShowPens => '显示画笔';
+
+  @override
   String get kmNewEquation => '新建公式，或把选中的文字变成公式';
 
   @override

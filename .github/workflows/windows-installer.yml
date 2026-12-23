@@ -1,0 +1,231 @@
+name: Windows installer
+
+# Builds the Windows installer for a branch and keeps it as an artifact of the
+# run. It makes no release. The steps are release.yml's Windows job.
+on:
+  push:
+    branches: [onenote-full-screen]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        shell: bash
+        run: |
+          VERSION="$(sed -n 's/^version: *\([^+ ]*\).*/\1/p' app/pubspec.yaml)"
+          [ -n "$VERSION" ] || { echo "::error::no version in app/pubspec.yaml"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust/onote_core
+            rust/onote_text
+
+      - name: Build Rust core
+        working-directory: rust/onote_core
+        run: cargo build --release
+
+      # The writing checker (spelling and grammar, built on Harper). The CMake
+      # hook builds it during `flutter build` as well; building it here first
+      # puts its ~13-minute cold compile in a step of its own, where the cache
+      # and the log both show it, and a failure names it.
+      - name: Build the writing checker
+        working-directory: rust/onote_text
+        run: cargo build --release
+
+      # Pinned to the version CI tests — see the comment in ci.yml. A tag
+      # must never build with a toolchain no push has been verified against.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.8
+          cache: true
+
+      - name: Build app
+        working-directory: app
+        run: |
+          flutter pub get
+          # 4.0 MB of web-only PDFium WASM that desktop cannot execute; the
+          # package documents this command for release builds.
+          dart run pdfrx:remove_wasm_modules
+          dart run tool/strip_web_assets.dart
+          # The video player (libmpv and ANGLE) ships in the bundle, beside
+          # openote.exe: it used to be a separate download fetched the first
+          # time somebody played a video, and the owner chose one download
+          # over the smaller first one (30 Nov 2026).
+          # Retries only a plugin's broken download; see the tool's header.
+          dart run tool/build_desktop.dart windows --release --build-name=$env:VERSION
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dart run tool/shake_icons.dart windows
+
+      # The video player must BE in the bundle: without it a video plays only
+      # in another app, and nothing in the build would say so.
+      - name: Verify the video player is in the bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $rel = 'app/build/windows/x64/runner/Release'
+          $want = @('libmpv-2.dll','libEGL.dll','libGLESv2.dll','d3dcompiler_47.dll','vk_swiftshader.dll','vulkan-1.dll','zlib.dll')
+          $missing = $want | Where-Object { -not (Test-Path (Join-Path $rel $_)) }
+          if ($missing) {
+            throw "The video player is not in the bundle: $($missing -join ', ') missing beside openote.exe."
+          }
+
+      # The FFI loader (app/lib/core/onote_ffi.dart) looks next to the exe
+      # first — the DLL must sit beside openote.exe in the zip. The CMake hook
+      # already bundles it; the explicit copy is belt-and-braces.
+      - name: Package zip (DLL next to the exe)
+        shell: pwsh
+        run: |
+          $stage = "openote-$env:VERSION-windows-x64"
+          Copy-Item -Recurse app/build/windows/x64/runner/Release $stage
+          Copy-Item rust/onote_core/target/release/onote_core.dll $stage/ -Force
+          Copy-Item rust/onote_text/target/release/onote_text.dll $stage/ -Force
+          # The Visual C++ runtime, beside the exe. A clean Windows install (a
+          # fresh VM, a reset laptop) does not have it, and then openote.exe
+          # stops with "MSVCP140.dll was not found". Microsoft allows these
+          # three to ship with an app (the "app-local" files in Visual Studio's
+          # redist folder). The same $stage folder feeds the installer below,
+          # so the setup carries them too. Fail the build rather than ship
+          # without them.
+          $crt = Get-ChildItem "${env:ProgramFiles}\Microsoft Visual Studio\*\*\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory -ErrorAction SilentlyContinue |
+            Sort-Object FullName | Select-Object -Last 1
+          if (-not $crt) { throw "Visual C++ runtime folder not found on this runner" }
+          foreach ($n in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            $f = Join-Path $crt.FullName $n
+            if (-not (Test-Path $f)) { throw "$n missing from $($crt.FullName)" }
+            Copy-Item $f $stage/ -Force
+          }
+          Compress-Archive -Path $stage -DestinationPath "$stage.zip"
+
+      # The setup .exe — what a non-technical user should be downloading.
+      # The zip stays beside it: it is the answer for a locked-down machine, a
+      # USB stick, or someone who wants to look inside before running anything,
+      # and keeping it costs one line.
+      #
+      # Inno Setup is not preinstalled on the runner.
+      #
+      # NOT pinned to an exact version, which reverses an earlier decision, and
+      # the reversal has a reason. The pin was 6.2.2 — and openote.iss uses
+      # `ArchitecturesAllowed=x64compatible`, which Inno Setup only understands
+      # from 6.3. A pin that cannot compile the script it is pinned for is not
+      # caution, it is a guaranteed failure. Verifying the floor is the part
+      # that was actually worth having, so that is what the next step does.
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # ${env:ProgramFiles(x86)} — the BRACES are load-bearing. PowerShell
+          # ends an unbraced variable name at the first character that cannot
+          # appear in one, and `(` is one of those: "$env:ProgramFiles(x86)\..."
+          # expands to "C:\Program Files(x86)\...", a path that does not exist.
+          # The step then failed on a directory nobody had ever typed.
+          # Find ISCC rather than hardcoding 'Inno Setup 6': the install step
+          # above is deliberately unpinned, so a future chocolatey package that
+          # ships 7.x would land in a directory this path does not name — and
+          # the failure would arrive after the whole Rust + Flutter build.
+          #
+          # Look in the conventional 'Inno Setup <n>' directories FIRST. The
+          # recursive sweep below is the fallback, not the default: recursing
+          # both Program Files trees took 4m24s on the runner, and every second
+          # of it was spent after the Rust and Flutter builds had already run.
+          $roots = @(${env:ProgramFiles(x86)}, $env:ProgramFiles) | Where-Object { $_ }
+          $candidates = Get-ChildItem -Path $roots -Filter 'Inno Setup*' -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName 'ISCC.exe' } |
+            Where-Object { Test-Path $_ } |
+            Sort-Object { if ($_ -match 'Inno Setup\s+(\d+)') { [int]$Matches[1] } else { 0 } }
+          $iscc = $candidates | Select-Object -Last 1
+          if (-not $iscc) {
+            $iscc = Get-ChildItem -Path $roots -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -Last 1 -ExpandProperty FullName
+          }
+          if (-not $iscc) {
+            throw "ISCC.exe not found under Program Files — did the Inno Setup install step succeed?"
+          }
+
+          # Read the compiler's version for the LOG ONLY. It is never a gate.
+          #
+          # This check has now been wrong twice, in both directions, and each
+          # mistake cost a full release run:
+          #   1. FileMajorPart/FileMinorPart — ISCC.exe leaves the fixed
+          #      VS_FIXEDFILEINFO block zeroed, so the floor read 0.0 and
+          #      rejected the 6.x chocolatey had just installed.
+          #   2. ProductVersion/FileVersion — zeroed too. Regexing them out
+          #      produced a confident, wrong 0.0 and threw again, without ever
+          #      reaching the fallback meant to cover exactly that case.
+          #
+          # The lesson is not "find a third field". It is that the floor was
+          # never load-bearing: ISCC itself rejects ArchitecturesAllowed=
+          # x64compatible when it is too old, and that is the authoritative
+          # answer. The check only ever existed to turn ISCC's terse "Unknown
+          # value" into a sentence naming the cause — so it now runs AFTER the
+          # compile, on the failure path, where being wrong costs nothing.
+          #
+          # Do not cast these strings to [version] either: the field is
+          # free-form (git.exe reports '2.48.1.windows.1') and the cast throws
+          # under the $ErrorActionPreference='Stop' above.
+          $fi = (Get-Item $iscc).VersionInfo
+          $isccVersion = $null
+          foreach ($s in @($fi.ProductVersion, $fi.FileVersion)) {
+            if ($s -and $s -match '(\d+)\.(\d+)') {
+              $candidate = [version]::new([int]$Matches[1], [int]$Matches[2])
+              # A 0.x reading means "this binary does not report a version",
+              # not "this binary is ancient".
+              if ($candidate.Major -gt 0) { $isccVersion = $candidate; break }
+            }
+          }
+          if ($isccVersion) {
+            Write-Host "ISCC $isccVersion at $iscc"
+          } else {
+            Write-Host "ISCC at $iscc (the binary reports no usable version)"
+          }
+
+          $stage = "openote-$env:VERSION-windows-x64"
+          & $iscc `
+            "/DAppVersion=$env:VERSION" `
+            "/DStageDir=$(Resolve-Path $stage)" `
+            packaging/windows/openote.iss
+          if ($LASTEXITCODE -ne 0) {
+            $reported = if ($isccVersion) { "$isccVersion" } else { "no version" }
+            throw "ISCC failed with exit code $LASTEXITCODE. If the error above " +
+              "mentions ArchitecturesAllowed, openote.iss needs Inno Setup 6.3+ " +
+              "for x64compatible and this compiler reports $reported."
+          }
+          Move-Item packaging/windows/openote-*-setup.exe . -Force
+
+      # The installer's SHA-256, published beside it. The in-app updater
+      # downloads the installer and runs it, and refuses to unless the bytes
+      # match this file (app/lib/update/app_update.dart). Same `sha256sum`
+      # layout, so a person can check it by hand too.
+      - name: Checksum the installer
+        shell: pwsh
+        run: |
+          Get-ChildItem openote-*-setup.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -FilePath "$($_.Name).sha256" -Encoding ascii
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: |
+            openote-*.zip
+            openote-*-setup.exe
+            openote-*-setup.exe.sha256
+          if-no-files-found: error

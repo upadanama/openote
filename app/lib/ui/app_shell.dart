@@ -13,6 +13,7 @@ import '../canvas/page_canvas.dart';
 import '../math/math_field.dart';
 import '../model/models.dart';
 import '../model/tags.dart';
+import '../core/full_screen_window.dart';
 import '../core/onote_ffi.dart';
 import '../state/app_state.dart';
 import '../store/workspace_fs.dart';
@@ -24,6 +25,7 @@ import 'command_bar.dart';
 import 'context_menus.dart';
 import 'onboarding.dart';
 import 'open_notice_dialog.dart';
+import 'page_corner.dart';
 import 'planner_panel.dart';
 import 'phone_shell.dart';
 import 'command_faces.dart' show WordCount;
@@ -507,6 +509,10 @@ class _AppShellState extends State<AppShell> {
         app.setTool(Tool.select);
         return true;
       }
+      if (_fullScreen) {
+        _setFullScreen(false);
+        return true;
+      }
       // Deliberately NOT a rung for the reminder cards, though they were the
       // one popup with no keyboard route at all (phase-3 audit). Dismissing a
       // reminder writes through to the store — `PlannerState.dismissAlert`
@@ -515,6 +521,17 @@ class _AppShellState extends State<AppShell> {
       // lose a reminder that had never been read. They join the F6 rotation
       // instead, which puts Done, Snooze and Dismiss all under the keyboard.
       return false;
+    }
+
+    // F11: full screen on and off. Before the typing early-return because no
+    // text field types a character for it.
+    if (k == LogicalKeyboardKey.f11 &&
+        !ctrl &&
+        !shift &&
+        !HardwareKeyboard.instance.isAltPressed) {
+      if (_routeOnTop) return false;
+      _setFullScreen(!_fullScreen);
+      return true;
     }
 
     // F6 / Shift+F6 — walk the window's big areas. Sits with the navigator
@@ -929,8 +946,8 @@ class _AppShellState extends State<AppShell> {
   final ValueNotifier<_Region?> _ring = ValueNotifier<_Region?>(null);
 
   List<_Region> _regions() => [
-        _Region.sidebar,
-        _Region.toolbar,
+        if (!_fullScreen) _Region.sidebar,
+        if (!_fullScreen || _pensShown) _Region.toolbar,
         _Region.page,
         // Asked of the focus tree rather than re-derived from the build's
         // conditions: a panel that is open but not currently BUILT (outline
@@ -1130,6 +1147,63 @@ class _AppShellState extends State<AppShell> {
       ),
     );
   }
+
+  // ── Full screen ────────────────────────────────────────────────────────
+
+  /// The page has the whole screen: no navigator, command bar or status bar.
+  /// Never saved, so the app always opens as an ordinary window.
+  bool _fullScreen = false;
+
+  /// Whether full screen is showing its bar of pens.
+  bool _pensShown = true;
+
+  void _setFullScreen(bool on) {
+    // A phone's page already has the screen, and its layout has no way out.
+    if (on == _fullScreen || (on && isPhoneWidth(context))) return;
+    setState(() {
+      _fullScreen = on;
+      _pensShown = true;
+    });
+    unawaited(FullScreenWindow.set(on));
+    // The navigator or toolbar may have held the keyboard, and is now gone.
+    if (app.editingBlockId == null && !app.titleEditing) {
+      _canvasFocus.requestFocus();
+    }
+  }
+
+  /// What floats over the page: the way into full screen, and once there the
+  /// pens and the way back.
+  List<Widget> _overPage(TreeNode? page) => [
+        if (_fullScreen && _pensShown)
+          Positioned(
+            top: OnoteSpace.x4,
+            // Clear of [PageCorner] on the right, and the same on the left so
+            // the bar stays centred.
+            left: 160,
+            right: 160,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: _regionWrap(
+                  _Region.toolbar, CommandBar(app: app, inkOnly: true)),
+            ),
+          ),
+        if (_fullScreen || page != null)
+          Positioned(
+            top: OnoteSpace.x4,
+            // Clear of the page's own scroll bar.
+            right: OnoteSpace.x7,
+            child: PageCorner(
+              fullScreen: _fullScreen,
+              pensShown: _pensShown,
+              onFullScreen: () => _setFullScreen(!_fullScreen),
+              onPens: () => setState(() => _pensShown = !_pensShown),
+              onPages: () {
+                setState(() => _railStart = PhoneNavStart.sections);
+                _scaffoldKey.currentState?.openDrawer();
+              },
+            ),
+          ),
+      ];
 
   /// True when any route (dialog, viewer, menu) sits above the shell. The
   /// global handler fires regardless, so every canvas-traversal key checks
@@ -1526,8 +1600,12 @@ class _AppShellState extends State<AppShell> {
         // A tablet held upright: the navigator is a rail and opens as a drawer.
         final upright = isTabletPortrait(context);
         return Scaffold(
-          key: upright ? _scaffoldKey : null,
-          drawer: upright
+          // Always the same key: one that came and went would rebuild the
+          // page from nothing on the way in and out of full screen.
+          key: _scaffoldKey,
+          // In full screen a stroke can start at the very edge of the page.
+          drawerEnableOpenDragGesture: !_fullScreen,
+          drawer: upright || _fullScreen
               ? Drawer(
                   width: 336,
                   child: PhoneNavigator(
@@ -1552,7 +1630,9 @@ class _AppShellState extends State<AppShell> {
             child: Stack(children: [
             Row(
             children: [
-              if (upright)
+              if (_fullScreen)
+                const SizedBox.shrink()
+              else if (upright)
                 TabletRail(
                     app: app,
                     onOpen: (start) {
@@ -1561,7 +1641,7 @@ class _AppShellState extends State<AppShell> {
                     })
               else
                 _regionWrap(_Region.sidebar, _navigator()),
-              const VerticalDivider(width: 1),
+              if (!_fullScreen) const VerticalDivider(width: 1),
               Expanded(
                 child: LayoutBuilder(builder: (context, size) {
                 // **Decided by the room the PAGE would have, not by the
@@ -1569,10 +1649,13 @@ class _AppShellState extends State<AppShell> {
                 // the canvas and any panel share, so that is the width asked:
                 // a wide window with the navigator open and a narrow one with
                 // it folded can leave the same room. See [_placedPanel].
-                final placed = _placedPanel(page, room: size.maxWidth);
+                final placed = _fullScreen
+                    ? null
+                    : _placedPanel(page, room: size.maxWidth);
                 return Column(
                   children: [
-                    _regionWrap(_Region.toolbar, CommandBar(app: app)),
+                    if (!_fullScreen)
+                      _regionWrap(_Region.toolbar, CommandBar(app: app)),
                     // **No third band.** The page controls it carried are
                     // the Page tab now, and the equation palette borrows the
                     // command row — see `command_faces.dart`. What that band
@@ -1586,7 +1669,7 @@ class _AppShellState extends State<AppShell> {
                     // full-width row saying nothing. Collapsed — or on the
                     // rail — it is the only place the notebook and section are
                     // named, and it earns the row.
-                    if (page != null && app.navCollapsed)
+                    if (page != null && app.navCollapsed && !_fullScreen)
                       _PageHeader(app: app, page: page),
                     // A notebook that is not all here says so, above the page
                     // rather than over it: one line, no focus, nothing
@@ -1594,6 +1677,9 @@ class _AppShellState extends State<AppShell> {
                     // something unfinished.
                     UnfinishedImportBar(app: app),
                     Expanded(
+                      // Keyed, so the page is moved and not rebuilt when the
+                      // bars above and below it go.
+                      key: const ValueKey('page-row'),
                       child: Row(
                         children: [
                           Expanded(
@@ -1603,17 +1689,23 @@ class _AppShellState extends State<AppShell> {
                             // it is on screen — the policy expires, or "Lock
                             // now" is pressed — and gating only the click
                             // would leave the content sitting there.
-                            child: _regionWrap(
-                                _Region.page,
-                                app.pageLoading
-                                    ? const OpeningMark()
-                                    : page == null
-                                    ? _EmptyState(app: app)
-                                    : app.isLocked(page.id)
-                                        ? _LockedPage(app: app, page: page)
-                                        : _canvasKeys(PageCanvas(
-                                            key: ValueKey(app.pageId),
-                                            state: app))),
+                            child: Stack(
+                                fit: StackFit.passthrough,
+                                children: [
+                                  _regionWrap(
+                                      _Region.page,
+                                      app.pageLoading
+                                          ? const OpeningMark()
+                                          : page == null
+                                          ? _EmptyState(app: app)
+                                          : app.isLocked(page.id)
+                                              ? _LockedPage(
+                                                  app: app, page: page)
+                                              : _canvasKeys(PageCanvas(
+                                                  key: ValueKey(app.pageId),
+                                                  state: app))),
+                                  ..._overPage(page),
+                                ]),
                           ),
                           // The panel draws its own left edge, which is also
                           // the handle that resizes it.
@@ -1622,7 +1714,7 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                     if (placed != null && placed.sheet) placed.panel,
-                    _StatusBar(app: app),
+                    if (!_fullScreen) _StatusBar(app: app),
                   ],
                 );
                 }),

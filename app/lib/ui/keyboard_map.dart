@@ -82,6 +82,7 @@ List<KeySection> keyboardMapIn(L l) {
       k('Ctrl+N', l.kmNewPage),
       k('Ctrl+Shift+N', l.kmNewSubpage),
       k('Ctrl+\\', l.kmSidebar),
+      k('F11', l.kmFullScreen),
       k('Alt+=', l.kmNewEquation),
       k('Alt+Shift+=', l.kmNewEquationLine),
       k('F6 / Shift+F6', l.kmMoveAround),

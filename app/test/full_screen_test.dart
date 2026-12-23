@@ -1,0 +1,153 @@
+// Full screen gives the page the whole window and keeps the pens in reach.
+//
+// The page must be the SAME page on both sides of it. A canvas rebuilt from
+// nothing would drop the stroke being drawn and anything else it was holding.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:openote/canvas/page_canvas.dart';
+import 'package:openote/core/full_screen_window.dart';
+import 'package:openote/model/models.dart';
+import 'package:openote/state/app_state.dart';
+import 'package:openote/store/repository.dart';
+import 'package:openote/ui/app_shell.dart';
+import 'package:openote/ui/page_corner.dart';
+import 'package:openote/ui/sidebar.dart';
+
+import 'support/app.dart';
+import 'support/sqlite.dart';
+
+void main() {
+  var haveSqlite = false;
+  setUpAll(() => haveSqlite = initSqliteForTests());
+
+  late Directory tmp;
+  late Repository repo;
+  late AppState app;
+  late List<Object?> asked;
+
+  final toggle = find.byKey(const ValueKey('full-screen-toggle'));
+  final inkBar = find.byKey(const ValueKey('ink-bar'));
+  final commandRow = find.byKey(const ValueKey('command-row'));
+
+  Future<void> shell(WidgetTester tester) async {
+    AppState.syncLogEnabled = false;
+    asked = [];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(FullScreenWindow.channel, (call) async {
+      asked.add(call.arguments);
+      return null;
+    });
+    await tester.runAsync(() async {
+      tmp = Directory.systemTemp.createTempSync('onote_full_screen_');
+      repo = await Repository.openAt(tmp);
+      final nb = await repo.createNotebook('Full screen');
+      app = AppState(repo)
+        ..notebookId = nb.id
+        ..spellCheckEnabled = false;
+      app.reloadNodes();
+      await app.selectPage(
+          app.nodes.firstWhere((n) => n.kind == NodeKind.page).id);
+    });
+    app.markOnboardingSeen();
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(FullScreenWindow.channel, null);
+      AppState.syncLogEnabled = true;
+      app.cancelPendingSave();
+      repo.dispose();
+      try {
+        tmp.deleteSync(recursive: true);
+      } catch (_) {}
+    });
+    await tester.pumpWidget(testApp(AppShell(app: app)));
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the corner button clears the bars away and brings them back',
+      (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await shell(tester);
+    final canvas = tester.state(find.byType(PageCanvas));
+    expect(find.byType(Sidebar), findsOneWidget);
+    expect(inkBar, findsNothing);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Sidebar), findsNothing);
+    expect(commandRow, findsNothing);
+    expect(tester.getSize(find.byType(PageCanvas)), const Size(1400, 900));
+    expect(tester.state(find.byType(PageCanvas)), same(canvas),
+        reason: 'the page is moved, not rebuilt');
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Sidebar), findsOneWidget);
+    expect(commandRow, findsOneWidget);
+    expect(inkBar, findsNothing);
+    expect(tester.state(find.byType(PageCanvas)), same(canvas));
+    expect(asked, [true, false], reason: 'the window is told both times');
+  });
+
+  testWidgets('the pens can be picked, and put away', (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await shell(tester);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(inkBar).overlaps(tester.getRect(
+            find.byType(PageCorner))),
+        isFalse);
+
+    await tester.tap(find.byTooltip('Highlighter (H)'));
+    await tester.pumpAndSettle();
+    expect(app.tool, Tool.highlighter);
+    await tester.tap(find.byTooltip('Pen (P)'));
+    await tester.pumpAndSettle();
+    expect(app.tool, Tool.pen);
+
+    await tester.tap(find.byKey(const ValueKey('full-screen-pens')));
+    await tester.pumpAndSettle();
+    expect(inkBar, findsNothing);
+    expect(app.tool, Tool.pen, reason: 'hiding the bar keeps the pen in hand');
+  });
+
+  testWidgets('F11 goes in and out, and Escape leaves', (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await shell(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pumpAndSettle();
+    expect(inkBar, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pumpAndSettle();
+    expect(inkBar, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+    await tester.pumpAndSettle();
+    app.setTool(Tool.pen);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(app.tool, Tool.select, reason: 'the first Escape puts the pen down');
+    expect(inkBar, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(inkBar, findsNothing);
+  });
+
+  testWidgets('the book button opens the pages over the page', (tester) async {
+    if (!haveSqlite) return markTestSkipped('sqlite unavailable');
+    await shell(tester);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('full-screen-pages')));
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsOneWidget);
+  });
+}

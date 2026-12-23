@@ -5477,6 +5477,21 @@ class LPt extends L {
   String get kmSidebar => 'Ocultar ou mostrar a barra lateral';
 
   @override
+  String get kmFullScreen => 'Ativar ou sair da tela cheia';
+
+  @override
+  String get shellFullScreen => 'Tela cheia (F11)';
+
+  @override
+  String get shellExitFullScreen => 'Sair da tela cheia (F11)';
+
+  @override
+  String get shellHidePens => 'Ocultar canetas';
+
+  @override
+  String get shellShowPens => 'Mostrar canetas';
+
+  @override
   String get kmNewEquation =>
       'Nova equação, ou transformar as palavras selecionadas em uma';
 

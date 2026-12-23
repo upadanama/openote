@@ -360,6 +360,9 @@ Prefer **borders and subtle tints over heavy shadows** (flat, paper-like). Three
 
 ### 5.4 App layout (desktop)
 
+**Full screen.** The page takes the whole screen and every fixed region goes. What stays floats over it on `chrome` cards with a `border` edge: the Draw tab's own controls at the top centre (`lg` radius), and the page's corner buttons at the top right (`md` radius) for pages, pens and the way out. The corner button is also the way in. F11 does the same, and Esc leaves.
+
+
 ```
 ┌───────┬───────────────────────────────────────────────┬────────┐
 │       │  Toolbar (contextual, quiet)                    │        │
